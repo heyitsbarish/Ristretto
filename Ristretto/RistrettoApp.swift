@@ -21,12 +21,7 @@ struct RistrettoApp: App {
         .menuBarExtraStyle(.window)
 
         Settings {
-            Form {
-                KeyboardShortcuts.Recorder("Toggle system sleep:", name: .toggleSystem)
-                KeyboardShortcuts.Recorder("Toggle display sleep:", name: .toggleDisplay)
-            }
-            .padding()
-            .frame(width: 300)
+            SettingsView()
         }
     }
 }
