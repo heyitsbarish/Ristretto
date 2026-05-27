@@ -1,24 +1,30 @@
-//
-//  ContentView.swift
-//  Ristretto
-//
-//  Created by barish on 5/27/26.
-//
-
 import SwiftUI
 
 struct ContentView: View {
+    @EnvironmentObject var state: CaffeinateState
+
     var body: some View {
-        VStack {
-            Image(systemName: "globe")
-                .imageScale(.large)
-                .foregroundStyle(.tint)
-            Text("Hello, world!")
+        VStack(alignment: .leading, spacing: 8) {
+            Toggle("Prevent system sleep", isOn: Binding(
+                get: { state.isActive },
+                set: { _ in state.toggleSystem() }
+            ))
+
+            Toggle("Prevent display sleep", isOn: Binding(
+                get: { state.displaySleepPrevented },
+                set: { _ in state.toggleDisplay() }
+            ))
+            .disabled(!state.isActive)
+
+            Divider()
+
+            SettingsLink {
+                Text("Settings…")
+            }
+
+            Button("Quit") { NSApp.terminate(nil) }
         }
         .padding()
+        .frame(width: 220)
     }
-}
-
-#Preview {
-    ContentView()
 }

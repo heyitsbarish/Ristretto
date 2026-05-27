@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		214073862FC75BA000C506CB /* KeyboardShortcuts in Frameworks */ = {isa = PBXBuildFile; productRef = 214073852FC75BA000C506CB /* KeyboardShortcuts */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXFileReference section */
 		214073762FC75B0800C506CB /* Ristretto.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Ristretto.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -23,6 +27,7 @@
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				214073862FC75BA000C506CB /* KeyboardShortcuts in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -65,6 +70,7 @@
 			);
 			name = Ristretto;
 			packageProductDependencies = (
+				214073852FC75BA000C506CB /* KeyboardShortcuts */,
 			);
 			productName = Ristretto;
 			productReference = 214073762FC75B0800C506CB /* Ristretto.app */;
@@ -94,6 +100,9 @@
 			);
 			mainGroup = 2140736D2FC75B0800C506CB;
 			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				214073842FC75BA000C506CB /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */,
+			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 214073772FC75B0800C506CB /* Products */;
 			projectDirPath = "";
@@ -325,6 +334,25 @@
 			defaultConfigurationName = Release;
 		};
 /* End XCConfigurationList section */
+
+/* Begin XCRemoteSwiftPackageReference section */
+		214073842FC75BA000C506CB /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sindresorhus/KeyboardShortcuts";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.4.0;
+			};
+		};
+/* End XCRemoteSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		214073852FC75BA000C506CB /* KeyboardShortcuts */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 214073842FC75BA000C506CB /* XCRemoteSwiftPackageReference "KeyboardShortcuts" */;
+			productName = KeyboardShortcuts;
+		};
+/* End XCSwiftPackageProductDependency section */
 	};
 	rootObject = 2140736E2FC75B0800C506CB /* Project object */;
 }
