@@ -98,4 +98,4 @@ By default the app is ad-hoc signed. To ship a signed and notarized build, add t
 
 ## License
 
-TBD
+Ristretto is released under the [MIT License](LICENSE).
