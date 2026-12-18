@@ -37,6 +37,13 @@ jobs:
             CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build 2>&1 | tee xcodebuild.log
 
+      - name: Check entitlements
+        run: |
+          codesign -d --entitlements - --xml build/Build/Products/Release/Ristretto.app > entitlements.xml
+          cat entitlements.xml; echo
+          grep -q "com.apple.security.app-sandbox" entitlements.xml || { echo "::error::App Sandbox entitlement missing"; exit 1; }
+          if grep -q "get-task-allow" entitlements.xml; then echo "::error::get-task-allow must not ship"; exit 1; fi
+
       # Optional: sign with a Developer ID and notarize when these secrets exist.
       # Without them the release is ad-hoc signed (see README for first launch).
       - name: Developer ID sign and notarize
