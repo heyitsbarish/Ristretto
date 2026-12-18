@@ -73,7 +73,7 @@ jobs:
           shasum -a 256 "Ristretto-$VERSION.zip" | tee "Ristretto-$VERSION.zip.sha256"
           echo "ZIP=Ristretto-$VERSION.zip" >> $GITHUB_ENV
 
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: Ristretto
           path: |
