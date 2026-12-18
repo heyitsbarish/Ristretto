@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="Ristretto/AppIcon.icon/Assets/rosetta.png" alt="Ristretto logo" width="200" height="200">
+</p>
+
 # Ristretto
 
 A tiny macOS menu bar app that keeps your Mac awake, built on Apple's own `caffeinate`.
