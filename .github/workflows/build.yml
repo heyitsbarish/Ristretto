@@ -1,0 +1,89 @@
+name: Build
+
+on:
+  push:
+    branches: ["**"]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-26
+    env:
+      HAS_DEVELOPER_ID: ${{ secrets.DEVELOPER_ID_P12 != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: |
+          xcodebuild -version
+          sw_vers
+
+      - name: Build (Release)
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -project Ristretto.xcodeproj \
+            -scheme Ristretto \
+            -configuration Release \
+            -derivedDataPath build \
+            -destination 'generic/platform=macOS' \
+            ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
+            CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
+            build 2>&1 | tee xcodebuild.log
+
+      # Optional: sign with a Developer ID and notarize when these secrets exist.
+      # Without them the release is ad-hoc signed (see README for first launch).
+      - name: Developer ID sign and notarize
+        if: env.HAS_DEVELOPER_ID == 'true'
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          APP=build/Build/Products/Release/Ristretto.app
+          KEYCHAIN=$RUNNER_TEMP/signing.keychain-db
+          echo "$DEVELOPER_ID_P12" | base64 --decode > $RUNNER_TEMP/cert.p12
+          security create-keychain -p ci "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p ci "$KEYCHAIN"
+          security import $RUNNER_TEMP/cert.p12 -P "$DEVELOPER_ID_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+          security set-key-partition-list -S apple-tool:,apple: -k ci "$KEYCHAIN"
+          security list-keychains -d user -s "$KEYCHAIN"
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep "Developer ID Application" | head -1 | awk -F'"' '{print $2}')
+          codesign -d --entitlements :- "$APP" > $RUNNER_TEMP/entitlements.plist
+          codesign --force --deep --options runtime --timestamp \
+            --entitlements $RUNNER_TEMP/entitlements.plist --sign "$IDENTITY" "$APP"
+          ditto -c -k --keepParent "$APP" $RUNNER_TEMP/notarize.zip
+          xcrun notarytool submit $RUNNER_TEMP/notarize.zip \
+            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
+          xcrun stapler staple "$APP"
+
+      - name: Package
+        run: |
+          VERSION=${GITHUB_REF_NAME#v}
+          [[ "$GITHUB_REF" == refs/tags/* ]] || VERSION=dev-${GITHUB_SHA::7}
+          ditto -c -k --keepParent build/Build/Products/Release/Ristretto.app "Ristretto-$VERSION.zip"
+          shasum -a 256 "Ristretto-$VERSION.zip" | tee "Ristretto-$VERSION.zip.sha256"
+          echo "ZIP=Ristretto-$VERSION.zip" >> $GITHUB_ENV
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Ristretto
+          path: |
+            ${{ env.ZIP }}
+            xcodebuild.log
+
+      - name: Publish GitHub release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "$ZIP" "$ZIP.sha256" \
+            --title "Ristretto ${GITHUB_REF_NAME#v}" --generate-notes

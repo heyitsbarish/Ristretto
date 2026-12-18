@@ -59,7 +59,7 @@ final class HUDController {
             NSStringFromClass(type(of: $0)).contains("StatusBar")
         }
         let screen = NSScreen.main?.frame ?? .zero
-        let padding: CGFloat = 8
+        let padding: CGFloat = 0
 
         let x = statusWindow.map { $0.frame.midX - size.width / 2 }
                  ?? (screen.maxX - size.width - 20)
@@ -82,11 +82,10 @@ private struct HUDView: View {
                 .font(.system(size: 13, weight: .semibold))
                 .fixedSize()
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 11)
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
         .frame(minWidth: 190)
-        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .shadow(color: .black.opacity(0.15), radius: 10, y: 3)
-        .padding(2)
+        .glassEffect(.regular, in: .capsule)
+        .padding(12) // room for the glass shadow inside the borderless panel
     }
 }

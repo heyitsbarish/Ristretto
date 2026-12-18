@@ -1,27 +1,25 @@
 import AppKit
-import KeyboardShortcuts
 import SwiftUI
-
-class AppDelegate: NSObject, NSApplicationDelegate {
-    func applicationDidFinishLaunching(_ notification: Notification) {
-        NSApp.setActivationPolicy(.accessory)
-    }
-}
 
 @main
 struct RistrettoApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @StateObject private var state = CaffeinateState()
 
     var body: some Scene {
-        MenuBarExtra("Ristretto", systemImage: state.isActive ? "cup.and.saucer.fill" : "cup.and.saucer") {
-            ContentView()
+        MenuBarExtra {
+            MenuContent()
                 .environmentObject(state)
+        } label: {
+            Image(systemName: state.isActive ? "cup.and.saucer.fill" : "cup.and.saucer")
+                .accessibilityLabel(state.isActive ? "Ristretto: Awake" : "Ristretto")
         }
-        .menuBarExtraStyle(.window)
+        // The native menu style is rendered by the system, so it always matches
+        // the current macOS design language (Liquid Glass on macOS 26+).
+        .menuBarExtraStyle(.menu)
 
         Settings {
             SettingsView()
         }
+        .windowResizability(.contentSize)
     }
 }
