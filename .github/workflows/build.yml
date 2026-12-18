@@ -34,6 +34,7 @@ jobs:
             -destination 'generic/platform=macOS' \
             ARCHS="arm64 x86_64" ONLY_ACTIVE_ARCH=NO \
             CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="-" DEVELOPMENT_TEAM="" \
+            CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build 2>&1 | tee xcodebuild.log
 
       # Optional: sign with a Developer ID and notarize when these secrets exist.
