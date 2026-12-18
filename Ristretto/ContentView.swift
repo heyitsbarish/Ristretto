@@ -40,24 +40,46 @@ struct MenuContent: View {
     }
 }
 
-/// Ristretto is a menu bar (agent) app, so it is never the active app on its own.
-/// Opening Settings without activating leaves the window buried behind whatever
-/// app was frontmost; this brings it to the front and gives it focus.
+/// Ristretto is a menu bar (agent) app, so macOS doesn't treat it as a regular
+/// app that can take focus: its windows can come to the front without becoming
+/// key. While Settings is open, Ristretto becomes a regular app (with a Dock
+/// icon, like most menu bar apps) so it can be activated properly, then goes
+/// back to being menu-bar-only when the window closes.
 @MainActor
 enum SettingsWindow {
+    private static let identifier = "com_apple_SwiftUI_Settings_window"
+    private static var closeObserver: NSObjectProtocol?
+
     static func open(using openSettings: OpenSettingsAction) {
+        NSApp.setActivationPolicy(.regular)
         NSApp.activate()
         openSettings()
-        // The window is created asynchronously; raise it once it exists.
-        DispatchQueue.main.async { bringToFront() }
+        // Let the menu finish closing and the window get created, then focus it.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { bringToFront() }
     }
 
     static func bringToFront() {
-        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == "com_apple_SwiftUI_Settings_window" })
-            ?? NSApp.windows.first(where: { $0.isVisible && $0.canBecomeKey && !$0.className.contains("StatusBar") })
-        else { return }
+        guard let window = NSApp.windows.first(where: { $0.identifier?.rawValue == identifier }) else { return }
+        if NSApp.activationPolicy() != .regular {
+            NSApp.setActivationPolicy(.regular)
+        }
+        observeClose(of: window)
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
-        window.orderFrontRegardless()
+    }
+
+    private static func observeClose(of window: NSWindow) {
+        guard closeObserver == nil else { return }
+        closeObserver = NotificationCenter.default.addObserver(
+            forName: NSWindow.willCloseNotification,
+            object: window,
+            queue: .main
+        ) { _ in
+            MainActor.assumeIsolated {
+                if let closeObserver { NotificationCenter.default.removeObserver(closeObserver) }
+                closeObserver = nil
+                NSApp.setActivationPolicy(.accessory)
+            }
+        }
     }
 }
