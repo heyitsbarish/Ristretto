@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="Ristretto/AppIcon.icon/Assets/rosetta.png" alt="Ristretto logo" width="200" height="200">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/icon/dark.png">
+    <img src="docs/icon/light.png" width="200" alt="Ristretto app icon">
+  </picture>
 </p>
 
 # Ristretto
