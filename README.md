@@ -27,14 +27,10 @@ macOS 26 Tahoe or later, on Apple silicon or Intel.
 2. Unzip it and drag **Ristretto.app** into your **Applications** folder.
 3. Open Ristretto. A cup icon appears in the menu bar.
 
+Releases from 1.2.0 on are signed with a Developer ID and notarized by Apple, so they open like any other app.
+
 > [!NOTE]
-> If macOS says Ristretto "can't be opened" or is "from an unidentified developer", the build you downloaded isn't notarized by Apple. Open **System Settings › Privacy & Security**, scroll down, and click **Open Anyway** next to the Ristretto message. You only have to do this once.
->
-> If you prefer the Terminal, this does the same thing:
->
-> ```bash
-> xattr -dr com.apple.quarantine /Applications/Ristretto.app
-> ```
+> Versions before 1.2.0 aren't notarized. If macOS says one "can't be opened", open **System Settings › Privacy & Security** and click **Open Anyway** next to the Ristretto message, or update to the latest release.
 
 ## Usage
 
@@ -84,17 +80,19 @@ The app ends up in `build/Build/Products/Release/Ristretto.app`.
 
 ### Releases
 
-Pushing a tag like `v1.0.0` runs the [Build workflow](.github/workflows/build.yml), which builds a universal app and attaches the zip and its SHA-256 checksum to a new GitHub release.
+Pushing a tag like `v1.2.0` runs the [Build workflow](.github/workflows/build.yml). It builds a universal app, signs it with a Developer ID, has Apple notarize it, checks that Gatekeeper accepts it, and attaches the zip and its SHA-256 checksum to a new GitHub release. A tag build fails rather than publish an app that isn't notarized.
 
-By default the app is ad-hoc signed. To ship a signed and notarized build, add these repository secrets and the workflow uses them automatically:
+Other builds are notarized too when the secrets are available, and stay ad-hoc signed when they aren't, as in forks.
+
+The workflow needs these repository secrets, under **Settings › Secrets and variables › Actions**:
 
 | Secret | Value |
 | --- | --- |
-| `DEVELOPER_ID_P12` | Your Developer ID Application certificate and key, exported as `.p12` and base64-encoded |
-| `DEVELOPER_ID_P12_PASSWORD` | The password of that `.p12` |
-| `APPLE_ID` | The Apple ID of your developer account |
-| `APPLE_TEAM_ID` | Your team ID |
-| `APPLE_APP_PASSWORD` | An app-specific password for that Apple ID |
+| `DEVELOPER_ID_P12` | Your Developer ID Application certificate and its private key, exported from Keychain Access as `.p12` and base64-encoded |
+| `DEVELOPER_ID_P12_PASSWORD` | The password you gave that `.p12` |
+| `APPLE_ID` | The Apple Account email of your developer account |
+| `APPLE_TEAM_ID` | Your 10-character team ID, shown in the Membership section of your developer account |
+| `APPLE_APP_PASSWORD` | An app-specific password for that Apple Account, created at [account.apple.com](https://account.apple.com) |
 
 ## Acknowledgements
 

@@ -37,41 +37,84 @@ jobs:
             CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO \
             build 2>&1 | tee xcodebuild.log
 
+      # Release tags must ship signed and notarized.
+      - name: Require Developer ID for releases
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_DEVELOPER_ID != 'true'
+        run: |
+          echo "::error::Release builds need the Developer ID secrets (see README › Releases)."
+          exit 1
+
+      # Sign with the Developer ID certificate and notarize, whenever the secrets
+      # exist. Without them (forks, local experiments) the app stays ad-hoc signed.
+      - name: Developer ID sign
+        if: env.HAS_DEVELOPER_ID == 'true'
+        env:
+          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
+          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APP=build/Build/Products/Release/Ristretto.app
+          KEYCHAIN=$RUNNER_TEMP/signing.keychain-db
+          KEYCHAIN_PASSWORD=$(uuidgen)
+
+          echo "$DEVELOPER_ID_P12" | base64 --decode > "$RUNNER_TEMP/cert.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 21600 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/cert.p12" -k "$KEYCHAIN" -f pkcs12 \
+            -P "$DEVELOPER_ID_P12_PASSWORD" -T /usr/bin/codesign
+          rm "$RUNNER_TEMP/cert.p12"
+          # Apple's intermediate, in case the runner lacks it.
+          curl -fsSL https://www.apple.com/certificateauthority/DeveloperIDG2CA.cer -o "$RUNNER_TEMP/DeveloperIDG2CA.cer"
+          security import "$RUNNER_TEMP/DeveloperIDG2CA.cer" -k "$KEYCHAIN" || true
+          security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          # Add to the search list rather than replacing it.
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+
+          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" \
+            | awk '/Developer ID Application/ {print $2; exit}')
+          if [ -z "$IDENTITY" ]; then
+            echo "::error::No valid 'Developer ID Application' identity in DEVELOPER_ID_P12."
+            security find-identity -v -p codesigning "$KEYCHAIN"
+            exit 1
+          fi
+
+          codesign --force --options runtime --timestamp \
+            --entitlements Ristretto.entitlements --sign "$IDENTITY" "$APP"
+          codesign --verify --strict --verbose=2 "$APP"
+
+      - name: Notarize
+        if: env.HAS_DEVELOPER_ID == 'true'
+        env:
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
+        run: |
+          set -euo pipefail
+          APP=build/Build/Products/Release/Ristretto.app
+          AUTH=(--apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD")
+          ditto -c -k --keepParent "$APP" "$RUNNER_TEMP/notarize.zip"
+          xcrun notarytool submit "$RUNNER_TEMP/notarize.zip" "${AUTH[@]}" \
+            --wait --timeout 30m --output-format json | tee "$RUNNER_TEMP/notary.json"
+          STATUS=$(plutil -extract status raw "$RUNNER_TEMP/notary.json")
+          ID=$(plutil -extract id raw "$RUNNER_TEMP/notary.json")
+          if [ "$STATUS" != "Accepted" ]; then
+            echo "::error::Notarization $STATUS"
+            xcrun notarytool log "$ID" "${AUTH[@]}"
+            exit 1
+          fi
+          xcrun stapler staple "$APP"
+          xcrun stapler validate "$APP"
+          # Gatekeeper's verdict, exactly as a downloaded copy will get it.
+          spctl --assess --type execute --verbose=4 "$APP" 2>&1 | tee "$RUNNER_TEMP/spctl.txt"
+          grep -q "source=Notarized Developer ID" "$RUNNER_TEMP/spctl.txt"
+
       - name: Check entitlements
         run: |
           codesign -d --entitlements - --xml build/Build/Products/Release/Ristretto.app > entitlements.xml
           cat entitlements.xml; echo
           grep -q "com.apple.security.app-sandbox" entitlements.xml || { echo "::error::App Sandbox entitlement missing"; exit 1; }
           if grep -q "get-task-allow" entitlements.xml; then echo "::error::get-task-allow must not ship"; exit 1; fi
-
-      # Optional: sign with a Developer ID and notarize when these secrets exist.
-      # Without them the release is ad-hoc signed (see README for first launch).
-      - name: Developer ID sign and notarize
-        if: env.HAS_DEVELOPER_ID == 'true'
-        env:
-          DEVELOPER_ID_P12: ${{ secrets.DEVELOPER_ID_P12 }}
-          DEVELOPER_ID_P12_PASSWORD: ${{ secrets.DEVELOPER_ID_P12_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
-          APPLE_APP_PASSWORD: ${{ secrets.APPLE_APP_PASSWORD }}
-        run: |
-          APP=build/Build/Products/Release/Ristretto.app
-          KEYCHAIN=$RUNNER_TEMP/signing.keychain-db
-          echo "$DEVELOPER_ID_P12" | base64 --decode > $RUNNER_TEMP/cert.p12
-          security create-keychain -p ci "$KEYCHAIN"
-          security set-keychain-settings -lut 21600 "$KEYCHAIN"
-          security unlock-keychain -p ci "$KEYCHAIN"
-          security import $RUNNER_TEMP/cert.p12 -P "$DEVELOPER_ID_P12_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
-          security set-key-partition-list -S apple-tool:,apple: -k ci "$KEYCHAIN"
-          security list-keychains -d user -s "$KEYCHAIN"
-          IDENTITY=$(security find-identity -v -p codesigning "$KEYCHAIN" | grep "Developer ID Application" | head -1 | awk -F'"' '{print $2}')
-          codesign -d --entitlements :- "$APP" > $RUNNER_TEMP/entitlements.plist
-          codesign --force --deep --options runtime --timestamp \
-            --entitlements $RUNNER_TEMP/entitlements.plist --sign "$IDENTITY" "$APP"
-          ditto -c -k --keepParent "$APP" $RUNNER_TEMP/notarize.zip
-          xcrun notarytool submit $RUNNER_TEMP/notarize.zip \
-            --apple-id "$APPLE_ID" --team-id "$APPLE_TEAM_ID" --password "$APPLE_APP_PASSWORD" --wait
-          xcrun stapler staple "$APP"
 
       - name: Package
         run: |
